@@ -4,6 +4,8 @@
 
 - **Vimeo downloads failing with "only works when logged-in"**: Vimeo dropped anonymous access to vimeo.com/<id> pages. ArcDLP now rewrites Vimeo links to the embed endpoint internally before handing them to yt-dlp, so public videos keep downloading without signing in
 
+Thanks to @donlodd2021-tool for reporting the Vimeo download issue and suggesting the fix that made this release possible.
+
 ### 🛠 Behind the scenes
 
 - **Safer yt-dlp updates**: Settings > Dependencies > Update now test-runs a downloaded yt-dlp build before switching to it, instead of trusting the checksum alone. A broken upstream build can no longer get installed just because it matches the published checksum
