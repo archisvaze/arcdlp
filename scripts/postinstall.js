@@ -219,6 +219,16 @@ async function downloadDeno() {
             execSync(`unzip -o "${zipPath}" -d "${BIN_DIR}"`, { stdio: 'ignore' });
         }
 
+        console.log('  Checking extracted Deno binary...');
+
+        if (!fs.existsSync(outputPath)) {
+            console.error(`  ✗ Expected Deno at: ${outputPath}`);
+            console.error('  Contents of bin/:', fs.readdirSync(BIN_DIR));
+            throw new Error('Deno executable missing immediately after extraction');
+        }
+
+        console.log(`  ✓ Deno verified: ${outputPath}`);
+
         fs.unlinkSync(zipPath);
 
         if (process.platform !== 'win32') {
