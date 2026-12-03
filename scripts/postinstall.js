@@ -212,7 +212,7 @@ async function downloadDeno() {
 
         console.log('  Extracting...');
         if (process.platform === 'win32') {
-            execSync(`powershell -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${BIN_DIR}' -Force"`, {
+            execSync(`tar -xf "${zipPath}" -C "${BIN_DIR}"`, {
                 stdio: 'inherit',
             });
         } else {
