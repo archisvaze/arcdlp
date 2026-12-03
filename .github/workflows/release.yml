@@ -1,3 +1,4 @@
+
 name: Release builds
 
 # Builds the Windows installer, Linux AppImage and macOS dmg (Apple Silicon) on GitHub-hosted runners.
@@ -29,25 +30,34 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # ADDED: Verify binaries before Electron Builder packages them.
+      # ADDED: Diagnose missing Deno binary before Electron Builder packages it.
       - name: Verify bundled tools
         shell: pwsh
         run: |
           Write-Host "Checking bin directory..."
           Get-ChildItem ./bin -Force | Format-Table Name, Length
 
-          if (!(Test-Path "./bin/deno.exe" -PathType Leaf)) {
+          if (Test-Path "./bin/deno.exe" -PathType Leaf) {
+            Write-Host "`nDeno exists"
+            Get-Item "./bin/deno.exe" | Format-List FullName, Length
+
+            Write-Host "`nDeno version:"
+            & "./bin/deno.exe" --version
+            if ($LASTEXITCODE -ne 0) {
+              throw "Deno executable failed"
+            }
+          } else {
+            Write-Host "`nDeno is missing!"
+
+            Write-Host "`nChecking Windows Defender detections..."
+            Get-MpThreatDetection -ErrorAction SilentlyContinue |
+              Format-List ThreatName, Resources, InitialDetectionTime, ActionSuccess
+
             throw "Deno missing from bin/deno.exe after npm ci"
           }
 
           if (!(Test-Path "./bin/yt-dlp.exe" -PathType Leaf)) {
             throw "yt-dlp missing from bin/yt-dlp.exe after npm ci"
-          }
-
-          Write-Host "`nDeno version:"
-          & "./bin/deno.exe" --version
-          if ($LASTEXITCODE -ne 0) {
-            throw "Deno executable failed"
           }
 
           Write-Host "`nyt-dlp version:"
