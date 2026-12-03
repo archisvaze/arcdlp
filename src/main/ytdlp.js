@@ -35,6 +35,29 @@ function appendProxyArgs(args) {
     if (proxyUrl) args.push('--proxy', proxyUrl);
 }
 
+// Vimeo dropped anonymous access to vimeo.com/<id> pages ("only works when logged-in"),
+// but the embed endpoint still works for public videos. Rewriting before handing off to yt-dlp.
+function normalizeVimeoUrl(url) {
+    if (!url || typeof url !== 'string') return url;
+    try {
+        const u = new URL(url);
+        if (!/(^|\.)vimeo\.com$/.test(u.hostname) || u.hostname === 'player.vimeo.com') {
+            return url;
+        }
+        const m = u.pathname.match(/^\/(\d+)(?:\/([A-Za-z0-9]+))?\/?$/);
+        if (m) {
+            const id = m[1];
+            const hash = m[2];
+            let out = `https://player.vimeo.com/video/${id}`;
+            if (hash) out += `?h=${encodeURIComponent(hash)}`;
+            return out;
+        }
+    } catch {
+        /* */
+    }
+    return url;
+}
+
 // Feeds chunks in and calls onLine once per complete line, carrying partial lines over
 function lineReader(onLine) {
     let buf = '';
@@ -268,6 +291,7 @@ async function getVersions() {
 }
 
 async function fetchInfo(url, { onLog } = {}) {
+    url = normalizeVimeoUrl(url);
     const ytdlp = getYtdlpPath();
     if (!ytdlp) {
         throw new Error('yt-dlp not found. Reinstall ArcDLP, or run npm install if you build from source.');
@@ -281,7 +305,15 @@ async function fetchInfo(url, { onLog } = {}) {
     _log('Launching yt-dlp...');
     log('Fetching info:', url);
 
-    const args = ['--dump-single-json', '--no-playlist', '--no-warnings', '--ignore-config', '--no-check-formats', '--socket-timeout', '30'];
+    const args = [
+        '--dump-single-json',
+        '--no-playlist',
+        '--no-warnings',
+        '--ignore-config',
+        '--no-check-formats',
+        '--socket-timeout',
+        '30',
+    ];
     const ffmpeg = getFfmpegPath();
     if (ffmpeg && ffmpeg !== 'ffmpeg') {
         args.push('--ffmpeg-location', path.dirname(ffmpeg));
@@ -585,7 +617,11 @@ function removePartialFiles(paths) {
     }
 }
 
-async function download({ url, formatId, outputDir, extractAudio, audioFormat, videoCodec, playlistItem, embedChapters, splitChapters }, callbacks) {
+async function download(
+    { url, formatId, outputDir, extractAudio, audioFormat, videoCodec, playlistItem, embedChapters, splitChapters },
+    callbacks,
+) {
+    url = normalizeVimeoUrl(url);
     const { onProgress, onLog } = callbacks;
 
     const ytdlp = getYtdlpPath();
@@ -788,6 +824,7 @@ function toPlaylistItem(raw, index) {
 }
 
 async function fetchPlaylist(url, { onLog, onItem, onSpawn, isCancelled } = {}) {
+    url = normalizeVimeoUrl(url);
     const ytdlp = getYtdlpPath();
     if (!ytdlp) {
         throw new Error('yt-dlp not found. Reinstall ArcDLP, or run npm install if you build from source.');
