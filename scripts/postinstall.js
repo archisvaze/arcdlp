@@ -212,7 +212,7 @@ async function downloadDeno() {
 
         console.log('  Extracting...');
         if (process.platform === 'win32') {
-            execSync(tar - xf`${zipPath}` - C`${BIN_DIR}`, {
+            execSync(`tar -xf "${zipPath}" -C "${BIN_DIR}"`, {
                 stdio: 'inherit',
             });
         } else {
