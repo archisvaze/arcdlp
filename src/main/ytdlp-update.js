@@ -2,6 +2,7 @@
 // checked against the SHA-256 sums yt-dlp publishes.
 
 const { app, net } = require('electron');
+const { execFile } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -40,6 +41,16 @@ function getInstalledPath() {
     return null;
 }
 
+// Checksum match isn't enough - a published build can still be broken (yt-dlp 2026.10.26 hung on --version).
+// Confirm the downloaded binary actually runs before switchinf to it.
+function validateBinary(binaryPath) {
+    return new Promise((resolve) => {
+        execFile(binaryPath, ['--version'], { timeout: 60000, encoding: 'utf8' }, (err, stdout) => {
+            resolve(!err && !!stdout && stdout.trim().length > 0);
+        });
+    });
+}
+
 async function fetchBuffer(url) {
     const res = await net.fetch(url, { headers: { 'User-Agent': 'ArcDLP' } });
     if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).hostname}`);
@@ -68,6 +79,8 @@ async function updateYtdlp(currentVersion) {
     const tmp = binPath() + '.download';
     try {
         fs.writeFileSync(tmp, bin, { mode: 0o755 });
+        const works = await validateBinary(tmp);
+        if (!works) throw new Error(`downloaded build (${tag}) did not run`);
         fs.renameSync(tmp, binPath());
     } catch (err) {
         try {

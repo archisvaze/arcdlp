@@ -397,7 +397,7 @@ arcdlp/
 │   │   ├── cookies.js        # YouTube + Instagram cookie auth
 │   │   ├── scraper.js        # Instagram collection scraper (BrowserWindow)
 │   │   ├── updater.js        # Update checker via GitHub Releases API
-│   │   ├── ytdlp-update.js   # Updates yt-dlp from Settings (checksum verified)
+│   │   ├── ytdlp-update.js   # Updates yt-dlp from Settings (checksum + run verified)
 │   │   └── utils.js          # Dev mode flag, logging helpers
 │   └── renderer/
 │       ├── index.html        # UI structure
