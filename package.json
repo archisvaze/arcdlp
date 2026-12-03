@@ -33,17 +33,21 @@
         ],
         "extraResources": [
             {
-                "from": "bin",
-                "to": "bin",
+                "from": "bin/",
+                "to": "bin/",
                 "filter": [
-                    "**/*"
+                    "yt-dlp",
+                    "yt-dlp.exe",
+                    "deno",
+                    "deno.exe"
                 ]
             },
             {
-                "from": "node_modules/ffmpeg-static",
-                "to": "ffmpeg-static",
+                "from": "node_modules/ffmpeg-static/",
+                "to": "ffmpeg-static/",
                 "filter": [
-                    "**/*"
+                    "ffmpeg",
+                    "ffmpeg.exe"
                 ]
             }
         ],
