@@ -137,7 +137,7 @@ jobs:
 
   mac:
     # Apple Silicon (M1) runner, so npm ci fetches the arm64 Deno and ffmpeg and the universal yt-dlp_macos
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
