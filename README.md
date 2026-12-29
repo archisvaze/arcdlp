@@ -8,6 +8,8 @@
 
 **Free, open source video downloader for Mac, Windows and Linux.**
 
+Made by [Archis Vaze](https://www.archisvaze.com)
+
 Open-source desktop video downloader powered by
 [yt-dlp](https://github.com/yt-dlp/yt-dlp). Paste a URL, pick a quality,
 download. Whole playlists and channels too, or just the audio as MP3.
