@@ -37,7 +37,7 @@ class DownloadQueue {
         this._videoCodec = c || 'auto';
     }
 
-    // items: [{ url, title, thumbnail, formatId, extractAudio, audioFormat, videoCodec, playlistItem, embedChapters, splitChapters }]
+    // items: [{ url, title, thumbnail, formatId, extractAudio, audioFormat, videoCodec, playlistItem, embedChapters, splitChapters, customOptions }]
     add(items) {
         const added = [];
         for (const item of items) {
@@ -53,6 +53,7 @@ class DownloadQueue {
                 playlistItem: item.playlistItem || null,
                 embedChapters: item.embedChapters || false,
                 splitChapters: item.splitChapters || false,
+                customOptions: item.customOptions || '',
                 state: STATE.PENDING,
                 error: null,
                 progress: null, // { percent, speed, eta, stage }
@@ -287,6 +288,7 @@ class DownloadQueue {
                 playlistItem: item.playlistItem,
                 embedChapters: item.embedChapters,
                 splitChapters: item.splitChapters,
+                customOptions: item.customOptions,
             },
             callbacks,
         );

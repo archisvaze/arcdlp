@@ -4,6 +4,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, session } = require('electro
 const path = require('path');
 const Store = require('electron-store');
 const ytdlp = require('./ytdlp');
+const { parseCustomOptions } = require('./custom-options');
 const ytdlpUpdate = require('./ytdlp-update');
 const cookies = require('./cookies');
 const { queue } = require('./queue');
@@ -29,6 +30,8 @@ const store = new Store({
         downloadPath: path.join(app.getPath('downloads'), APP_NAME),
         videoCodec: 'auto',
         proxyUrl: '',
+        customOptions: '',
+        customOptionsEnabled: false,
         history: [],
         thanksShownVersion: '',
     },
@@ -229,12 +232,13 @@ handle('deps:updateYtdlp', async () => {
     return result;
 });
 
-handle('video:fetch', async (_e, url) => {
+handle('video:fetch', async (_e, url, customOptions) => {
     log('Fetch requested:', url);
     send('log', 'Fetching video info...');
 
     try {
         const result = await ytdlp.fetchInfo(url, {
+            customOptions,
             onLog: (msg) => send('log', msg),
         });
 
@@ -308,6 +312,22 @@ handle('settings:openFolder', () => {
         //
     }
     shell.openPath(dir);
+});
+
+handle('settings:getCustomOptions', () => ({
+    text: store.get('customOptions'),
+    enabled: store.get('customOptionsEnabled'),
+}));
+
+// Saves as typed and reports which options it found, or what is wrong with them
+handle('settings:setCustomOptions', (_e, text, enabled) => {
+    const value = String(text || '');
+    store.set({ customOptions: value, customOptionsEnabled: !!enabled });
+    try {
+        return { flags: parseCustomOptions(value).flags, error: null };
+    } catch (err) {
+        return { flags: [], error: err.message };
+    }
 });
 
 handle('settings:getProxy', () => store.get('proxyUrl') || '');
@@ -431,13 +451,14 @@ handle('scraper:collection', async (_e, url) => {
 let playlistProc = null;
 let playlistCancelled = false;
 
-handle('playlist:fetch', async (_e, url) => {
+handle('playlist:fetch', async (_e, url, customOptions) => {
     log('Playlist fetch requested:', url);
     send('log', 'Fetching playlist...');
     playlistCancelled = false;
 
     try {
         const result = await ytdlp.fetchPlaylist(url, {
+            customOptions,
             onLog: (msg) => send('log', msg),
             onItem: (item, count) => send('playlist:item', { item, count }),
             onSpawn: (proc) => {

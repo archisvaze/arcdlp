@@ -360,6 +360,174 @@ button {
     border-color: var(--accent);
 }
 
+/* Custom yt-dlp options */
+
+.custom-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: -12px 0 16px;
+}
+
+.custom-panel-btn {
+    background: none;
+    border: none;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    flex-shrink: 0;
+    gap: 6px;
+}
+
+.custom-panel-btn:hover {
+    color: var(--text);
+}
+
+.custom-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.custom-badge-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.custom-dialog {
+    margin: auto;
+    -webkit-app-region: no-drag;
+    width: 560px;
+    max-width: calc(100vw - 48px);
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    padding: 20px;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-lg);
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.custom-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.custom-dialog > * {
+    flex-shrink: 0;
+}
+
+.custom-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.custom-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.custom-dialog-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.custom-input {
+    width: 100%;
+    min-height: 64px;
+    padding: 10px 12px;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius);
+    background: var(--input-bg);
+    color: var(--text);
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    resize: vertical;
+    outline: none;
+}
+
+.custom-input:focus {
+    border-color: var(--accent);
+}
+
+.custom-error {
+    color: var(--danger);
+    font-size: 12px;
+}
+
+.custom-error:empty {
+    display: none;
+}
+
+.custom-help {
+    font-size: 12px;
+    color: var(--text-2);
+}
+
+.custom-help summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.custom-help a {
+    color: var(--accent);
+}
+
+.custom-help-list {
+    display: flex;
+    flex-direction: column;
+    margin: 8px 0;
+}
+
+.custom-help-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 4px 8px 0;
+    border-bottom: 1px solid var(--card-border);
+}
+
+.custom-help-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.custom-help-info code {
+    color: var(--text);
+    user-select: text;
+}
+
+.playlist-footer {
+    margin-bottom: 12px;
+}
+
+/* Keeps the Add to Queue button in view. The negative values cancel the card and tab padding. */
+
+.action-dock {
+    position: sticky;
+    bottom: -24px;
+    margin: 0 -20px -20px;
+    padding: 12px 20px;
+    background: var(--card);
+    border-top: 1px solid var(--card-border);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
 /* Video Card */
 
 .video-card {

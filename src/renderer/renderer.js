@@ -8,6 +8,12 @@ let playlistChapters = { embed: false, split: false };
 let isFetching = false;
 let historyCache = [];
 
+// Custom yt-dlp options. Each fetched item keeps the ones it was fetched with.
+let customOptions = { text: '', enabled: false };
+let customCheck = { flags: [], error: null };
+let videoOptions = '';
+let playlistOptions = '';
+
 // Fetch queue - allows multiple URLs to be fetched without blocking
 let fetchQueue = [];
 let fetchQueueIdCounter = 0;
@@ -218,6 +224,7 @@ $url.addEventListener('keydown', (e) => {
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => {
     e.preventDefault();
+    if ($('customDialog').open) return;
     const dropped = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '')
         .split('\n')
         .map((s) => s.trim())
@@ -231,7 +238,7 @@ document.addEventListener('drop', (e) => {
 // Ctrl+V / Cmd+V on the Download tab fills the URL box even when it isn't focused, like the
 // Paste button. Text fields keep their normal paste.
 document.addEventListener('paste', (e) => {
-    if (!$('tab-download').classList.contains('active') || $('thanksDialog').open) return;
+    if (!$('tab-download').classList.contains('active') || $('thanksDialog').open || $('customDialog').open) return;
     const focused = document.activeElement;
     if (focused && (focused.matches('input:not([type="checkbox"]), textarea') || focused.isContentEditable)) return;
     e.preventDefault();
@@ -265,6 +272,16 @@ async function doFetch() {
 
     hideError();
 
+    const options = activeCustomOptions();
+    if (options) {
+        await saveCustomOptions();
+        if (customCheck.error) {
+            openCustomDialog();
+            showError(customCheck.error);
+            return;
+        }
+    }
+
     // Instagram collections and playlists use the original blocking flow because they have streaming UI that needs the main panel
     const isInstaCollection = isInstagramCollection(url);
     if (isInstaCollection) {
@@ -278,6 +295,7 @@ async function doFetch() {
 
         try {
             addLog('Detected Instagram saved collection', 'highlight');
+            playlistOptions = options;
             await fetchInstaCollection(url);
         } catch (err) {
             handleFetchError(err, url);
@@ -307,7 +325,8 @@ async function doFetch() {
 
         try {
             addLog('Detected playlist URL, fetching items...', 'highlight');
-            await fetchPlaylist(url);
+            playlistOptions = options;
+            await fetchPlaylist(url, options);
         } catch (err) {
             handleFetchError(err, url);
         } finally {
@@ -325,9 +344,10 @@ async function doFetch() {
         return;
     }
 
-    addToFetchQueue(url);
-    $url.value = '';
-    $url.focus();
+    addToFetchQueue(url, options);
+    // The link stays until its fetch succeeds. Selected, so the next paste replaces it.
+    showClearBtn();
+    $url.select();
 }
 
 // Electron prefixes invoke errors with "Error invoking remote method '...': Error: "
@@ -370,10 +390,11 @@ function handleFetchError(err, url) {
 
 // Fetch Queue
 
-function addToFetchQueue(url) {
+function addToFetchQueue(url, options) {
     const item = {
         id: ++fetchQueueIdCounter,
         url: url,
+        customOptions: options,
         status: 'fetching', // fetching | ready | error
         info: null,
         presets: [],
@@ -400,7 +421,7 @@ async function processFetchQueue() {
     isFetchProcessing = true;
 
     try {
-        const result = await window.api.fetchVideo(next.url);
+        const result = await window.api.fetchVideo(next.url, next.customOptions);
         // Item may have been removed while we were fetching
         if (!fetchQueue.find((item) => item.id === next.id)) {
             isFetchProcessing = false;
@@ -412,6 +433,7 @@ async function processFetchQueue() {
         next.info = result.info || null;
         next.presets = result.presets || [];
         next.playlist = result.playlist || null;
+        if ($url.value.trim() === next.url) $url.value = '';
 
         addLog(`Fetched: ${next.playlist ? next.playlist.title : next.info.title}`, 'success');
 
@@ -456,6 +478,7 @@ function selectFetchItem(id) {
 
     activeFetchId = id;
     videoInfo = item.info;
+    videoOptions = item.customOptions;
     presets = item.presets;
     selectedPreset = null;
     selectedChapters = { embed: false, split: false };
@@ -464,6 +487,7 @@ function selectFetchItem(id) {
     hideError();
     hidePlaylist();
     if (item.playlist) {
+        playlistOptions = item.customOptions;
         showPostItems(item.playlist.items);
     } else {
         showCard();
@@ -507,7 +531,7 @@ function removeFetchItem(id) {
             videoInfo = null;
             presets = [];
             selectedPreset = null;
-            $clearBtn.style.display = 'none';
+            $clearBtn.style.display = $url.value ? '' : 'none';
         }
     }
     renderFetchPanel();
@@ -525,6 +549,8 @@ function retryFetchItem(id) {
 
     item.status = 'fetching';
     item.error = null;
+    // A retry picks up the options as they are now, so a fix takes effect
+    item.customOptions = activeCustomOptions();
     renderFetchPanel();
     addLog('Retrying: ' + item.url, 'highlight');
 
@@ -672,7 +698,7 @@ function showClearBtn() {
     $clearBtn.style.display = '';
 }
 
-async function fetchPlaylist(url) {
+async function fetchPlaylist(url, options) {
     isPlaylistMode = true;
     playlistItems = [];
     playlistSelected = new Set();
@@ -680,7 +706,7 @@ async function fetchPlaylist(url) {
 
     showPlaylist();
 
-    const result = await window.api.fetchPlaylist(url);
+    const result = await window.api.fetchPlaylist(url, options);
     if (result.cancelled) addLog('Playlist fetch stopped, showing what was found', 'highlight');
 
     for (const item of result.items) {
@@ -920,6 +946,7 @@ async function doDownload() {
                 audioFormat: isAudio ? selectedPreset.audioFormat || 'mp3' : undefined,
                 embedChapters: selectedChapters.embed,
                 splitChapters: selectedChapters.split,
+                customOptions: videoOptions,
             },
         ]);
 
@@ -940,7 +967,7 @@ async function doDownload() {
                 presets = [];
                 selectedPreset = null;
                 hideCard();
-                $clearBtn.style.display = 'none';
+                $clearBtn.style.display = $url.value ? '' : 'none';
                 if (fetchQueue.length === 0) {
                     $empty.style.display = 'block';
                 }
@@ -974,16 +1001,19 @@ function showPlaylist() {
     $card.classList.remove('visible');
     $plCard.classList.add('visible');
     $('plFooter').style.display = 'none'; // hidden until fetch completes
+    $('plDock').style.display = 'none';
 }
 
 function showPlaylistFooter() {
     $('plFooter').style.display = '';
+    $('plDock').style.display = '';
     updatePlChapterOptions();
 }
 
 function hidePlaylist() {
     $plCard.classList.remove('visible');
     $('plFooter').style.display = 'none';
+    $('plDock').style.display = 'none';
     playlistItems = [];
     playlistSelected = new Set();
     playlistChapters = { embed: false, split: false };
@@ -1068,6 +1098,7 @@ async function doPlaylistDownload() {
             playlistItem: item.playlistItem || undefined,
             embedChapters: playlistChapters.embed,
             splitChapters: playlistChapters.split,
+            customOptions: playlistOptions,
         }));
 
         await window.api.queueAdd(queueItems);
@@ -1542,6 +1573,7 @@ function loadFromHistory(idx) {
     addLog('Loaded from history: ' + entry.info.title, 'highlight');
 
     videoInfo = entry.info;
+    videoOptions = activeCustomOptions();
     presets = entry.presets;
     selectedPreset = null;
     selectedChapters = { embed: false, split: false };
@@ -1599,6 +1631,112 @@ function timeAgo(ts) {
     if (days < 7) return days + 'd ago';
     if (days < 30) return Math.floor(days / 7) + 'w ago';
     return Math.floor(days / 30) + 'mo ago';
+}
+
+// Custom yt-dlp options
+
+const COMMON_OPTIONS = [
+    ['-o "My video.%(ext)s"', 'Set the file name. For playlists keep %(title)s in it, or items get skipped'],
+    ['--replace-in-metadata title ".+" "My video"', 'Set the title'],
+    ['--embed-metadata', 'Write title and other details into the file'],
+    ['--embed-metadata --postprocessor-args "Metadata:-metadata:s:a:0 language=eng"', 'Tag the first audio track as English'],
+    ['--referer "https://example.com/"', 'Send the page the video is on, often needed for m3u8 links'],
+    ['--user-agent "Mozilla/5.0"', 'Identify as a different browser'],
+    ['--add-header "Authorization: Bearer TOKEN"', 'Send any extra header, repeat for more'],
+    ['--cookies "/full/path/to/cookies.txt"', 'Use a cookies file exported from your browser'],
+    ['--cookies-from-browser firefox', 'Read cookies from a browser. Chrome often fails on Windows'],
+    ['-N 4', 'Download 4 fragments at once (HLS and DASH)'],
+    ['--limit-rate 2M', 'Limit download speed'],
+    ['--retries 20 --fragment-retries 20', 'Retry more than the default 10 times'],
+    ['--retry-sleep 5', 'Wait 5 seconds between retries'],
+    ['--abort-on-unavailable-fragments', 'Fail instead of saving a video with gaps'],
+    ['--merge-output-format mkv', 'Save merged video and audio as MKV'],
+    ['--hls-use-mpegts', 'Use MPEG-TS for HLS, so a partial file can still play'],
+    ['--live-from-start', 'Record a live stream from the beginning (few sites). Cancel deletes the recording'],
+    ['--write-subs --sub-langs en --embed-subs', 'Add English subtitles when the site has them'],
+];
+
+function activeCustomOptions() {
+    return customOptions.enabled ? customOptions.text.trim() : '';
+}
+
+async function saveCustomOptions() {
+    const { text, enabled } = customOptions;
+    const result = await window.api.setCustomOptions(text, enabled);
+    // Skip a reply that arrives after further typing
+    if (text !== customOptions.text) return;
+    customCheck = result;
+    renderCustomOptions();
+}
+
+function renderCustomOptions() {
+    const active = !!activeCustomOptions();
+    const { flags, error } = customCheck;
+
+    $('customToggle').checked = customOptions.enabled;
+    $('customError').textContent = error || '';
+    $('customBadge').style.display = active ? 'flex' : 'none';
+
+    const summary = error ? 'Custom options need fixing' : `Custom yt-dlp options on: ${[...new Set(flags)].join(' ')}`;
+    $('customBadgeText').textContent = summary;
+}
+
+function openCustomDialog() {
+    const dialog = $('customDialog');
+    if (!dialog.open) dialog.showModal();
+}
+
+function closeCustomDialog() {
+    $('customDialog').close();
+}
+
+// Close on a press outside the box. Pressing, not clicking, so a text selection dragged out keeps it open.
+$('customDialog').addEventListener('pointerdown', (e) => {
+    if (e.target !== e.currentTarget) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!inside) closeCustomDialog();
+});
+
+function setCustomText(text) {
+    // Typing into an empty box switches the options on
+    if (!customOptions.text.trim() && text.trim()) customOptions.enabled = true;
+    customOptions.text = text;
+    saveCustomOptions();
+}
+
+function setCustomEnabled(enabled) {
+    customOptions.enabled = enabled;
+    saveCustomOptions();
+}
+
+function addCommonOption(index) {
+    const input = $('customInput');
+    const existing = input.value.trimEnd();
+    input.value = (existing ? existing + '\n' : '') + COMMON_OPTIONS[index][0];
+    setCustomText(input.value);
+    input.focus();
+}
+
+async function loadCustomOptions() {
+    $('customHelpList').innerHTML = COMMON_OPTIONS.map(
+        ([option, description], i) => `
+            <div class="custom-help-row">
+                <div class="custom-help-info">
+                    <code>${escapeHtml(option)}</code>
+                    <span>${escapeHtml(description)}</span>
+                </div>
+                <button class="btn-sm" onclick="addCommonOption(${i})">Add</button>
+            </div>`,
+    ).join('');
+
+    try {
+        customOptions = await window.api.getCustomOptions();
+        $('customInput').value = customOptions.text;
+        await saveCustomOptions();
+    } catch {
+        //
+    }
 }
 
 async function loadSettings() {
@@ -1900,6 +2038,7 @@ async function init() {
     addLog('App starting...');
     renderMoreApps('aboutMoreApps', 'about');
     renderMoreApps('thanksMoreApps', 'thanks');
+    await loadCustomOptions();
 
     try {
         const info = await window.api.getAppInfo();

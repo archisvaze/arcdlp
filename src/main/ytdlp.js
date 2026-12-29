@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { log, logError } = require('./utils');
 const cookies = require('./cookies');
+const { parseCustomOptions } = require('./custom-options');
 
 // Video codec preference.
 // 'auto' keeps yt-dlp's own ranking. The rest are expressed through --format-sort
@@ -290,7 +291,22 @@ async function getVersions() {
     return versions;
 }
 
-async function fetchInfo(url, { onLog } = {}) {
+// Added after ArcDLP's own arguments so the user's value wins. Their cookies replace the app's.
+async function appendUserArgs(args, url, custom) {
+    const cookieFile = custom.hasCookies ? null : await appendCookieArgs(args, url);
+    appendProxyArgs(args);
+    args.push(...custom.args);
+    return cookieFile;
+}
+
+// A mistyped option makes yt-dlp print its whole usage text, keep only the reason
+function errorMessage(stderr, code) {
+    const usage = stderr.match(/^\S*yt-dlp\S*: error: (.+)$/m);
+    if (usage) return `yt-dlp: ${usage[1]}`;
+    return stderr.trim() || `yt-dlp exited with code ${code}`;
+}
+
+async function fetchInfo(url, { onLog, customOptions } = {}) {
     url = normalizeVimeoUrl(url);
     const ytdlp = getYtdlpPath();
     if (!ytdlp) {
@@ -302,6 +318,7 @@ async function fetchInfo(url, { onLog } = {}) {
         if (onLog) onLog(msg);
     };
 
+    const custom = parseCustomOptions(customOptions);
     _log('Launching yt-dlp...');
     log('Fetching info:', url);
 
@@ -318,8 +335,7 @@ async function fetchInfo(url, { onLog } = {}) {
     if (ffmpeg && ffmpeg !== 'ffmpeg') {
         args.push('--ffmpeg-location', path.dirname(ffmpeg));
     }
-    const cookieFile = await appendCookieArgs(args, url);
-    appendProxyArgs(args);
+    const cookieFile = await appendUserArgs(args, url, custom);
     args.push('--', url);
 
     return new Promise((resolve, reject) => {
@@ -366,7 +382,7 @@ async function fetchInfo(url, { onLog } = {}) {
             if (killed) return; // already rejected by timeout
 
             if (code !== 0) {
-                const msg = stderr.trim() || `yt-dlp exited with code ${code}`;
+                const msg = errorMessage(stderr, code);
                 logError('Fetch failed:', msg);
                 log(`Fetch exit code: ${code}`);
                 return reject(new Error(msg));
@@ -618,7 +634,7 @@ function removePartialFiles(paths) {
 }
 
 async function download(
-    { url, formatId, outputDir, extractAudio, audioFormat, videoCodec, playlistItem, embedChapters, splitChapters },
+    { url, formatId, outputDir, extractAudio, audioFormat, videoCodec, playlistItem, embedChapters, splitChapters, customOptions },
     callbacks,
 ) {
     url = normalizeVimeoUrl(url);
@@ -627,6 +643,7 @@ async function download(
     const ytdlp = getYtdlpPath();
     if (!ytdlp) throw new Error('yt-dlp not found');
 
+    const custom = parseCustomOptions(customOptions);
     log('Starting download:', url);
     onLog('Starting download...');
 
@@ -693,8 +710,7 @@ async function download(
         }
     }
 
-    const cookieFile = await appendCookieArgs(args, url);
-    appendProxyArgs(args);
+    const cookieFile = await appendUserArgs(args, url, custom);
     args.push('--', url);
     log('Download args:', args.join(' '));
 
@@ -717,6 +733,9 @@ async function download(
         let splitProducedChapters = false;
 
         // Progress and step messages can arrive on either stream
+        // A custom -o makes yt-dlp print paths relative to the download folder
+        const full = (p) => path.resolve(outputDir, p);
+
         function parseLine(line) {
             if (line.startsWith('DLPROG ')) {
                 const parts = line.slice(7).trim().split(/\s+/);
@@ -731,15 +750,15 @@ async function download(
             const trimmed = line.trim();
             const dest = trimmed.match(/^\[(download|ExtractAudio)\] Destination: (.+)$/);
             if (dest) {
-                partials.push(dest[2]);
-                mainOutputFile = dest[2];
+                partials.push(full(dest[2]));
+                mainOutputFile = full(dest[2]);
             }
             const thumb = trimmed.match(/^\[info\] Writing video thumbnail .* to: (.+)$/);
-            if (thumb) partials.push(thumb[1]);
+            if (thumb) partials.push(full(thumb[1]));
             const merge = trimmed.match(/^\[Merger\] Merging formats into "(.+)"$/);
             if (merge) {
-                partials.push(tempName(merge[1]));
-                mainOutputFile = merge[1];
+                partials.push(tempName(full(merge[1])));
+                mainOutputFile = full(merge[1]);
             }
             if (trimmed.startsWith('[SplitChapters] Chapter') && !trimmed.includes('unavailable')) {
                 splitProducedChapters = true;
@@ -781,14 +800,14 @@ async function download(
             readErr.flush();
             cookies.removeCookieFile(cookieFile);
             if (code !== 0) {
-                const msg = stderrBuf.trim() || `yt-dlp exited with code ${code}`;
+                const msg = errorMessage(stderrBuf, code);
                 logError('Download failed:', msg);
                 onLog('Download failed.');
                 return reject(new Error(msg));
             }
             log('Download completed');
             onLog('Download complete ✓');
-            if (splitProducedChapters && mainOutputFile) {
+            if (splitChapters && splitProducedChapters && mainOutputFile) {
                 try {
                     fs.unlinkSync(mainOutputFile);
                     log('Removed full file after chapter split:', mainOutputFile);
@@ -823,7 +842,7 @@ function toPlaylistItem(raw, index) {
     };
 }
 
-async function fetchPlaylist(url, { onLog, onItem, onSpawn, isCancelled } = {}) {
+async function fetchPlaylist(url, { onLog, onItem, onSpawn, isCancelled, customOptions } = {}) {
     url = normalizeVimeoUrl(url);
     const ytdlp = getYtdlpPath();
     if (!ytdlp) {
@@ -835,6 +854,7 @@ async function fetchPlaylist(url, { onLog, onItem, onSpawn, isCancelled } = {}) 
         if (onLog) onLog(msg);
     };
 
+    const custom = parseCustomOptions(customOptions);
     _log('Fetching playlist info...');
     log('Fetching playlist:', url);
 
@@ -843,8 +863,7 @@ async function fetchPlaylist(url, { onLog, onItem, onSpawn, isCancelled } = {}) 
     if (ffmpeg && ffmpeg !== 'ffmpeg') {
         args.push('--ffmpeg-location', path.dirname(ffmpeg));
     }
-    const cookieFile = await appendCookieArgs(args, url);
-    appendProxyArgs(args);
+    const cookieFile = await appendUserArgs(args, url, custom);
     args.push('--', url);
 
     // Stopped before yt-dlp started
@@ -936,7 +955,7 @@ async function fetchPlaylist(url, { onLog, onItem, onSpawn, isCancelled } = {}) 
             }
 
             if (code !== 0 && items.length === 0) {
-                const msg = stderr.trim() || `yt-dlp exited with code ${code}`;
+                const msg = errorMessage(stderr, code);
                 logError('Playlist fetch failed:', msg);
                 return reject(new Error(msg));
             }

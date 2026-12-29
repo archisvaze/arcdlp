@@ -149,6 +149,8 @@ AppImageUpdate, AM and AppImageLauncher.
 - **Update yt-dlp from Settings** - When a site breaks, update yt-dlp in one
   click without waiting for a new ArcDLP release
 - **Proxy support** - HTTP, HTTPS and SOCKS proxies in Settings > Network
+- **Custom yt-dlp options** - Add your own flags for headers, cookies, file
+  names, speed limits and more, with a built-in list of common ones
 - **Light and dark mode** - Follows your system preference. macOS vibrancy
   supported
 
@@ -183,6 +185,30 @@ login page.
 
 **A site stopped working?** Sites change all the time. Open **Settings >
 Dependencies** and click **Update** next to yt-dlp. That fixes most problems.
+
+### Custom yt-dlp Options
+
+Click **Advanced options** under the URL box and type yt-dlp flags in the window
+that opens, for example:
+
+```
+--referer "https://example.com/" -o "My video.%(ext)s" -N 4
+```
+
+**Common options** lists the frequently used ones with an **Add** button.
+
+- They apply to every new fetch (single videos, playlists and collections) and to
+  its download. A red line shows while they are on. Turn them off without
+  deleting them with **Turn off** or the **Use these options** checkbox.
+- Queued items keep the options they were fetched with. To change them, fetch the
+  link again.
+- They override ArcDLP's own settings. Passing `--cookies` or
+  `--cookies-from-browser` replaces the built-in sign-in cookies. Use full paths.
+- The text is saved unencrypted on your computer, including any tokens.
+- Options that run other programs, load outside code or config (such as
+  `--exec`), or hide the output ArcDLP reads (such as `--print` or `--quiet`) are
+  rejected. This guards against mistakes, so still only paste options you
+  understand.
 
 ### Video Codec
 
@@ -367,12 +393,12 @@ Merging into `main` doesn't start a release. Pushing a version tag does.
 3. Tag the merged `main` with the same version as `package.json` and push the
    tag:
 
-   ```bash
-   git checkout main
-   git pull
-   git tag vX.Y.Z
-   git push origin vX.Y.Z
-   ```
+    ```bash
+    git checkout main
+    git pull
+    git tag vX.Y.Z
+    git push origin vX.Y.Z
+    ```
 
 4. When the workflow finishes, a draft release with all the downloads appears
    under **Releases**. Check it and click **Publish**. The in-app update check
@@ -394,6 +420,7 @@ arcdlp/
 │   │   ├── preload.js        # Context bridge (window.api)
 │   │   ├── ytdlp.js          # yt-dlp integration: spawn, parse, download
 │   │   ├── queue.js          # Sequential download queue with per-item state
+│   │   ├── custom-options.js # Parses and checks custom yt-dlp options
 │   │   ├── cookies.js        # YouTube + Instagram cookie auth
 │   │   ├── scraper.js        # Instagram collection scraper (BrowserWindow)
 │   │   ├── updater.js        # Update checker via GitHub Releases API
@@ -491,10 +518,12 @@ great contributions:
 - **Format filtering** - Expose yt-dlp's format selection syntax for advanced
   users
 - **Download archive** - `--download-archive` to skip already-downloaded videos
-- **Rate limiting** - `--limit-rate` for bandwidth control
+- ~~**Rate limiting** - `--limit-rate` for bandwidth control~~ _(available
+  through custom options in v1.5.5)_
 - ~~**Proxy support** - `--proxy` for users behind restrictive networks~~
   _(completed in v1.5.0)_
-- **Custom output templates** - `--output` template configuration in settings
+- ~~**Custom output templates** - `--output` template configuration~~
+  _(available through custom options in v1.5.5)_
 - ~~**Chapter splitting** - `--split-chapters` to save individual chapters as
   separate files~~ _(completed in v1.5.1)_
 

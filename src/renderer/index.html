@@ -62,6 +62,16 @@
                     </button>
                 </div>
 
+                <div class="custom-bar">
+                    <button class="custom-panel-btn" onclick="openCustomDialog()" aria-haspopup="dialog">
+                        Advanced options
+                    </button>
+                    <div id="customBadge" class="custom-badge" style="display: none">
+                        <span id="customBadgeText" class="custom-badge-text"></span>
+                        <button class="btn-sm" onclick="setCustomEnabled(false)">Turn off</button>
+                    </div>
+                </div>
+
                 <div class="dl-content">
                     <div class="dl-main">
                         <div id="errorMsg" class="error-msg"></div>
@@ -108,9 +118,11 @@
                                     file.</div>
                             </div>
 
-                            <button id="dlBtn" class="btn-download" onclick="doDownload()">
-                                Add to Queue
-                            </button>
+                            <div class="action-dock">
+                                <button id="dlBtn" class="btn-download" onclick="doDownload()">
+                                    Add to Queue
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Playlist Card -->
@@ -176,6 +188,8 @@
                                     <div class="options-hint">Applies to each selected item. Split saves every chapter
                                         as its own file and removes the full file.</div>
                                 </div>
+                            </div>
+                            <div id="plDock" class="action-dock" style="display: none">
                                 <button id="plDownloadBtn" class="btn-download" onclick="doPlaylistDownload()">
                                     Add Selected to Queue
                                 </button>
@@ -529,6 +543,32 @@
             </div>
         </div>
     </div>
+
+    <dialog id="customDialog" class="custom-dialog" aria-labelledby="customDialogTitle">
+        <div class="custom-dialog-header">
+            <div id="customDialogTitle" class="custom-dialog-title">Advanced options</div>
+            <button class="btn-ghost" onclick="closeCustomDialog()" aria-label="Close">✕</button>
+        </div>
+        <textarea id="customInput" class="custom-input" rows="3" spellcheck="false" autocomplete="off"
+            aria-label="Custom yt-dlp options" oninput="setCustomText(this.value)"
+            placeholder='--referer "https://example.com/" -N 4'></textarea>
+        <div id="customError" class="custom-error" role="alert"></div>
+        <label class="options-item">
+            <input type="checkbox" id="customToggle" onchange="setCustomEnabled(this.checked)" />
+            <span class="options-check"></span>
+            <span class="options-label">Use these options</span>
+        </label>
+        <div class="options-hint">
+            Added to every new fetch and its download, and they override ArcDLP's own settings. Saved
+            unencrypted on this computer, including any tokens. Only paste options you understand.
+        </div>
+        <details class="custom-help">
+            <summary>Common options</summary>
+            <div id="customHelpList" class="custom-help-list"></div>
+            <a href="#" onclick="openExternal('https://github.com/yt-dlp/yt-dlp#usage-and-options'); return false;">All
+                yt-dlp options</a>
+        </details>
+    </dialog>
 
     <dialog id="thanksDialog" class="thanks-dialog">
         <div id="thanksDragHandle" class="thanks-drag-handle" title="Drag to move">

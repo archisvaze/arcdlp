@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
-    fetchVideo: (url) => ipcRenderer.invoke('video:fetch', url),
+    fetchVideo: (url, customOptions) => ipcRenderer.invoke('video:fetch', url, customOptions),
 
     checkDeps: () => ipcRenderer.invoke('deps:check'),
     getDepVersions: () => ipcRenderer.invoke('deps:versions'),
@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('api', {
     getVideoCodec: () => ipcRenderer.invoke('settings:getVideoCodec'),
     setVideoCodec: (codec) => ipcRenderer.invoke('settings:setVideoCodec', codec),
     openFolder: () => ipcRenderer.invoke('settings:openFolder'),
+    getCustomOptions: () => ipcRenderer.invoke('settings:getCustomOptions'),
+    setCustomOptions: (text, enabled) => ipcRenderer.invoke('settings:setCustomOptions', text, enabled),
     getProxy: () => ipcRenderer.invoke('settings:getProxy'),
     setProxy: (url) => ipcRenderer.invoke('settings:setProxy', url),
     openExternal: (url) => ipcRenderer.invoke('settings:openExternal', url),
@@ -41,7 +43,7 @@ contextBridge.exposeInMainWorld('api', {
     scrapeCollection: (url) => ipcRenderer.invoke('scraper:collection', url),
 
     // Playlist
-    fetchPlaylist: (url) => ipcRenderer.invoke('playlist:fetch', url),
+    fetchPlaylist: (url, customOptions) => ipcRenderer.invoke('playlist:fetch', url, customOptions),
     detectPlaylist: (url) => ipcRenderer.invoke('playlist:detect', url),
     cancelFetch: () => ipcRenderer.invoke('fetch:cancel'),
 
